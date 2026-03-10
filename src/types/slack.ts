@@ -20,6 +20,10 @@ export interface SlackTaskResponse {
   assignedAgent?: string;
   created: boolean;
   replyTarget?: SlackReplyTarget;
+  planning?: {
+    projectMode?: string;
+    scheduled?: boolean;
+  };
 }
 
 export interface SlackMessagePostResult {

@@ -11,6 +11,8 @@
     "smoke:calendar": "npm run build && node scripts/calendar-smoke.mjs",
     "smoke:notion": "npm run build && node scripts/notion-smoke.mjs",
     "smoke:ops": "npm run build && node scripts/ops-smoke.mjs",
+    "smoke:gmail": "npm run build && node scripts/gmail-smoke.mjs",
+    "smoke:planning": "npm run build && node scripts/planning-smoke.mjs",
     "lint": "echo 'lint not configured yet'",
     "test": "npm run smoke"
   },

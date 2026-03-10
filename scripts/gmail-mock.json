@@ -1,0 +1,18 @@
+[
+  {
+    "id": "thr-1",
+    "date": "2026-03-10 08:30",
+    "from": "Founder <founder@example.com>",
+    "subject": "Urgent: investor update needed today",
+    "labels": ["INBOX", "IMPORTANT"],
+    "messageCount": 1
+  },
+  {
+    "id": "thr-2",
+    "date": "2026-03-10 09:00",
+    "from": "Newsletter <news@example.com>",
+    "subject": "Weekly digest",
+    "labels": ["INBOX", "CATEGORY_UPDATES"],
+    "messageCount": 1
+  }
+]

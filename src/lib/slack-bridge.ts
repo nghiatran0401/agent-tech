@@ -4,9 +4,10 @@ import { addTaskEvent } from './task-events';
 import { formatSlackTaskCreated, taskRef } from './task-presenter';
 import { isTaskLikeSlackMessage } from './slack-intent';
 import { deriveSlackReplyTarget } from './slack-reply';
+import { maybePlanSlackTask } from './slack-planning';
 import { SlackTaskMessage, SlackTaskResponse } from '../types/slack';
 
-export function createTaskFromSlackMessage(input: SlackTaskMessage): SlackTaskResponse {
+export async function createTaskFromSlackMessage(input: SlackTaskMessage): Promise<SlackTaskResponse> {
   if (!isTaskLikeSlackMessage(input)) {
     return {
       reply: 'No task created. Message looks conversational, not task-like.',
@@ -32,7 +33,7 @@ export function createTaskFromSlackMessage(input: SlackTaskMessage): SlackTaskRe
 
   const reply = formatSlackTaskCreated(saved);
 
-  return {
+  const baseResponse: SlackTaskResponse = {
     reply,
     taskId: saved.id,
     taskRef: taskRef(saved),
@@ -40,5 +41,11 @@ export function createTaskFromSlackMessage(input: SlackTaskMessage): SlackTaskRe
     assignedAgent: saved.assignedAgent,
     created: true,
     replyTarget: deriveSlackReplyTarget(input),
+  };
+
+  const planning = await maybePlanSlackTask(input, baseResponse);
+  return {
+    ...baseResponse,
+    planning,
   };
 }

@@ -35,6 +35,10 @@ npm run smoke
 - `POST /notion/progress`
 - `POST /github/update`
 - `POST /calendar/work-blocks`
+- `GET /gmail/summary`
+- `GET /gmail/urgent`
+- `GET /gmail/search`
+- `POST /planning/slices`
 - `POST /slack/classify`
 - `POST /slack/intake`
 - `POST /slack/events`
@@ -83,6 +87,9 @@ For Slack-origin tasks, these endpoints also use the stored thread/channel targe
 - `POST /tasks/:id/orchestrate` → progress update (`in_progress`)
 - `POST /tasks/:id/complete` → completion update (`done`)
 
+Slack intake now also creates a linked planning slice when task creation succeeds.
+If the Slack message mentions planning/scheduling cues like `tomorrow`, `schedule`, `plan`, or `block`, it also schedules a default work block.
+
 ### Notion integration v1
 Endpoints:
 - `POST /notion/project-items` → create a project board item
@@ -112,6 +119,32 @@ Local ops smoke test:
 
 ```bash
 npm run smoke:ops
+```
+
+### Gmail integration v1
+Endpoints:
+- `GET /gmail/summary` → inbox summary + urgent/important counts
+- `GET /gmail/urgent` → urgent + important candidate threads
+- `GET /gmail/search` → safe inbox search wrapper with triage labels
+
+Runtime options:
+- live mode uses `gog` Gmail access with `GOG_ACCOUNT`
+- mock mode uses `GMAIL_MOCK_FILE`
+
+Local Gmail smoke test:
+
+```bash
+npm run smoke:gmail
+```
+
+### Planning loop v1
+Endpoint:
+- `POST /planning/slices` → create Notion project item and optionally schedule a Calendar work block in one call
+
+Local planning smoke test:
+
+```bash
+npm run smoke:planning
 ```
 
 ### Project operating model

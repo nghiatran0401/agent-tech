@@ -18,6 +18,9 @@ import { markEventReminded, wasEventReminded } from './lib/calendar-state';
 import { createDecision, createProgressUpdate, createProjectItem } from './lib/notion-service';
 import { runGitHubUpdate } from './lib/github-service';
 import { scheduleWorkBlock } from './lib/scheduling-service';
+import { formatGmailSummary, formatGmailThread } from './lib/gmail-presenter';
+import { getInboxSummary, getUrgentThreads, searchInbox } from './lib/gmail-service';
+import { planSlice } from './lib/planning-service';
 
 const app = express();
 app.use(express.json({
@@ -87,6 +90,22 @@ const workBlockSchema = z.object({
   to: z.string().min(1),
   description: z.string().optional(),
   eventColor: z.string().optional(),
+});
+const gmailQuerySchema = z.object({ query: z.string().default('in:inbox newer_than:7d'), max: z.coerce.number().int().min(1).max(50).default(10) });
+const planningSchema = z.object({
+  title: z.string().min(1),
+  status: z.enum(['Backlog', 'Ready', 'In Progress', 'Blocked', 'Review', 'Done']),
+  area: z.enum(['Slack', 'Calendar', 'Notion', 'GitHub', 'Infra', 'Product']),
+  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  owner: z.string().optional(),
+  notes: z.string().optional(),
+  githubRef: z.string().optional(),
+  schedule: z.object({
+    from: z.string().min(1),
+    to: z.string().min(1),
+    description: z.string().optional(),
+    eventColor: z.string().optional(),
+  }).optional(),
 });
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'agent-tech', version: '0.1.0' }));
@@ -217,13 +236,53 @@ app.post('/calendar/work-blocks', async (req, res) => {
     return res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to schedule work block' });
   }
 });
+app.get('/gmail/summary', async (req, res) => {
+  const parsed = gmailQuerySchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid Gmail query', details: parsed.error.flatten() });
+  try {
+    const summary = await getInboxSummary(parsed.data.query, parsed.data.max);
+    return res.json({ summary, text: formatGmailSummary(summary) });
+  } catch (error) {
+    return res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load Gmail summary' });
+  }
+});
+app.get('/gmail/urgent', async (req, res) => {
+  const parsed = gmailQuerySchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid Gmail query', details: parsed.error.flatten() });
+  try {
+    const threads = await getUrgentThreads(parsed.data.query, parsed.data.max);
+    return res.json({ threads, text: threads.map(formatGmailThread) });
+  } catch (error) {
+    return res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load urgent Gmail threads' });
+  }
+});
+app.get('/gmail/search', async (req, res) => {
+  const parsed = gmailQuerySchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid Gmail query', details: parsed.error.flatten() });
+  try {
+    const threads = await searchInbox(parsed.data.query, parsed.data.max);
+    return res.json({ threads, text: threads.map(formatGmailThread) });
+  } catch (error) {
+    return res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to search Gmail' });
+  }
+});
+app.post('/planning/slices', async (req, res) => {
+  const parsed = planningSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid planning payload', details: parsed.error.flatten() });
+  try {
+    const result = await planSlice(parsed.data);
+    return res.status(201).json(result);
+  } catch (error) {
+    return res.status(500).json({ error: error instanceof Error ? error.message : 'Failed planning flow' });
+  }
+});
 app.get('/tasks', (_req, res) => res.json({ tasks: listTasks() }));
 app.get('/tasks/:id', (req, res) => { const task = getTask(req.params.id); if (!task) return res.status(404).json({ error: 'Task not found' }); return res.json({ task }); });
 app.get('/tasks/:id/events', (req, res) => { const task = getTask(req.params.id); if (!task) return res.status(404).json({ error: 'Task not found' }); return res.json({ events: listTaskEvents(req.params.id) }); });
 app.post('/tasks', (req, res) => { const parsed = createTaskSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: 'Invalid task payload', details: parsed.error.flatten() }); const task = createTask(parsed.data); addTaskEvent(task.id, 'task_created', 'Task created manually'); return res.status(201).json({ task }); });
 app.post('/intake', (req, res) => { const parsed = intakeSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: 'Invalid intake payload', details: parsed.error.flatten() }); const derived = intakeToTask(parsed.data); const task = createTask(derived); updateTask(task.id, { status: derived.status }); addTaskEvent(task.id, 'task_created', `Task created from ${parsed.data.source} intake`); addTaskEvent(task.id, 'task_triaged', `Triaged for ${derived.assignedAgent} with ${derived.priority} priority`); return res.status(201).json({ task: getTask(task.id) }); });
 app.post('/slack/classify', (req, res) => { const parsed = slackSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: 'Invalid slack payload', details: parsed.error.flatten() }); return res.json({ taskLike: isTaskLikeSlackMessage(parsed.data) }); });
-app.post('/slack/intake', (req, res) => { const parsed = slackSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: 'Invalid slack payload', details: parsed.error.flatten() }); return res.status(201).json(createTaskFromSlackMessage(parsed.data)); });
+app.post('/slack/intake', async (req, res) => { const parsed = slackSchema.safeParse(req.body); if (!parsed.success) return res.status(400).json({ error: 'Invalid slack payload', details: parsed.error.flatten() }); return res.status(201).json(await createTaskFromSlackMessage(parsed.data)); });
 app.post('/slack/events', async (req, res) => {
   const rawBody = (req as Request & { rawBody?: string }).rawBody ?? '';
   const signatureCheck = verifySlackSignature({
@@ -237,7 +296,7 @@ app.post('/slack/events', async (req, res) => {
   const parsed = slackWebhookSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid Slack event payload', details: parsed.error.flatten() });
 
-  const result = handleSlackWebhook(parsed.data);
+  const result = await handleSlackWebhook(parsed.data);
   if (!result.ok) return res.status(400).json({ error: result.error });
   if (result.mode === 'challenge') return res.json({ challenge: result.challenge });
   if (result.mode === 'ignored') return res.json({ ok: true, ignored: true, reason: result.reason });

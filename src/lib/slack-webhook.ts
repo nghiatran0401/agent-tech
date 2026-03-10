@@ -25,7 +25,7 @@ export type SlackWebhookResult =
   | { ok: true; mode: 'task'; response: SlackTaskResponse }
   | { ok: false; error: string };
 
-export function handleSlackWebhook(input: SlackEventEnvelope): SlackWebhookResult {
+export async function handleSlackWebhook(input: SlackEventEnvelope): Promise<SlackWebhookResult> {
   if (input.type === 'url_verification') {
     if (!input.challenge) {
       return { ok: false, error: 'Missing Slack challenge' };
@@ -78,7 +78,7 @@ export function handleSlackWebhook(input: SlackEventEnvelope): SlackWebhookResul
     return { ok: true, mode: 'ignored', reason: 'Ignoring empty Slack message' };
   }
 
-  const response = createTaskFromSlackMessage({
+  const response = await createTaskFromSlackMessage({
     text: event.text,
     userId: event.user,
     channelId: event.channel,

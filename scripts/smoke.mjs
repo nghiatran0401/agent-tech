@@ -117,6 +117,7 @@ async function main() {
     assert(created.taskId, 'Expected Slack event intake to return taskId');
     assert(created.replyTarget?.channelId === 'D_SMOKE', 'Expected reply target channel to be preserved');
     assert(created.replyTarget?.threadTs === '1710000000.123456', 'Expected reply target thread to be preserved');
+    assert(created.planning?.projectMode === 'mock', 'Expected Slack intake to create a mock planning item');
     assert(created.delivery?.mode === 'skipped', 'Expected outbound Slack delivery to be skipped in smoke mode');
 
     const duplicate = await request('/slack/events', {
