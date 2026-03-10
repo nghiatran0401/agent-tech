@@ -13,7 +13,7 @@ This repository was bootstrapped by OpenClaw as the starting point for a chat-fi
 
 ## Next implementation goals
 
-1. Choose first app/service to build
-2. Define tech stack
-3. Add runtime/tooling config
-4. Implement first end-to-end feature through Alice -> Bob workflow
+1. Finalize project operating model across Notion / Calendar / GitHub
+2. Implement Notion integration for roadmap + progress tracking
+3. Establish feature-slice GitHub push/update cadence
+4. Add Calendar scheduling for milestones and work blocks

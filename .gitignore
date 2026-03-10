@@ -21,6 +21,9 @@ coverage/
 .next/
 .out/
 
+# App data
+.data/
+
 # OS / editors
 .DS_Store
 .idea/

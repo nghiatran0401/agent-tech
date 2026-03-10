@@ -1,0 +1,28 @@
+[
+  {
+    "id": "evt-1",
+    "summary": "Daily standup",
+    "start": "2026-03-10T02:30:00.000Z",
+    "end": "2026-03-10T03:00:00.000Z",
+    "allDay": false,
+    "location": "Slack Huddle",
+    "calendarId": "primary"
+  },
+  {
+    "id": "evt-2",
+    "summary": "Product planning",
+    "start": "2026-03-10T05:30:00.000Z",
+    "end": "2026-03-10T06:30:00.000Z",
+    "allDay": false,
+    "location": "Meeting Room A",
+    "calendarId": "primary"
+  },
+  {
+    "id": "evt-3",
+    "summary": "Deep work block",
+    "start": "2026-03-10T08:00:00.000Z",
+    "end": "2026-03-10T10:00:00.000Z",
+    "allDay": false,
+    "calendarId": "primary"
+  }
+]

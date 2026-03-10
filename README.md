@@ -1,41 +1,126 @@
 # agent-tech
 
-A practical playground for building AI-agent-powered software and engineering workflows.
+Current v1 includes:
+- task intake, tracking, events
+- Alice/Bob orchestration endpoints
+- safe Slack bridge endpoint
+- Slack task-intent classifier
 
-## Purpose
+### Local run
+- default port: `3001`
+- override with `PORT=<port>` if needed
 
-This repository is the foundation for experimenting with:
+```bash
+npm run dev
+```
 
-- multi-agent orchestration
-- remote coding from chat
-- engineering automation
-- research/build/review workflows
-- future integrations with GitHub, Slack, Gmail, Calendar, and Notion
+### Smoke test
+Builds the app, starts it on port `3001`, and verifies the main intake/orchestration flow.
 
-## Initial direction
+```bash
+npm run smoke
+```
 
-The first milestone is a clean control-plane architecture:
+### Key endpoints
+- `GET /calendar/today`
+- `GET /calendar/next`
+- `GET /calendar/morning-agenda`
+- `GET /calendar/upcoming?hours=24`
+- `GET /calendar/reminder?minutes=30`
+- `GET /calendar/proactive-check?minutes=30`
+- `GET /calendar/free-at?at=<iso>`
+- `GET /calendar/context`
+- `POST /notion/project-items`
+- `POST /notion/decisions`
+- `POST /notion/progress`
+- `POST /github/update`
+- `POST /calendar/work-blocks`
+- `POST /slack/classify`
+- `POST /slack/intake`
+- `POST /slack/events`
+- `POST /tasks/:id/orchestrate`
+- `POST /tasks/:id/complete`
 
-- **Alice** — orchestrator / main brain
-- **Bob** — coding specialist
-- future specialists for research and ops
+### Calendar v1
+Read-only calendar awareness with both real Google Calendar access via `gog` and mock-backed local testing.
 
-## Planned areas
+Endpoints:
+- `GET /calendar/today` → today summary + events + next event + free blocks
+- `GET /calendar/next` → next upcoming event
+- `GET /calendar/morning-agenda` → concise agenda lines for the day
+- `GET /calendar/upcoming?hours=24` → upcoming events in a window
+- `GET /calendar/reminder?minutes=30` → next event needing a reminder soon
+- `GET /calendar/proactive-check?minutes=30` → one-shot proactive reminder candidate (deduped)
+- `GET /calendar/free-at?at=<iso>` → free/busy check for a specific instant
+- `GET /calendar/context` → compact schedule-aware helper context
 
-- `docs/` — architecture, decisions, setup guides
-- `apps/` — user-facing applications or UIs
-- `services/` — backend services / APIs / workers
-- `packages/` — shared libraries and utilities
-- `scripts/` — developer automation
+Runtime options:
+- real mode: configure `GOG_ACCOUNT` and `GOOGLE_CALENDAR_ID` (default `primary`)
+- mock mode: set `CALENDAR_MOCK_FILE` for local testing without Google auth
+- `CALENDAR_FAKE_NOW` can pin time for tests/debugging
 
-## Milestones
+Local calendar smoke test:
 
-1. Remote coding workflow
-2. GitHub engineering loop
-3. Productivity integrations
-4. Research and summarization pipeline
-5. Personal operating system / second-brain integrations
+```bash
+npm run smoke:calendar
+```
 
-## Status
+### Slack events
+`POST /slack/events` supports a minimal Slack Events API shape:
+- `url_verification` → echoes `challenge`
+- `event_callback` with `event.type=message` → routes through existing Slack intake logic
+- ignores bot/system messages safely
+- deduplicates retries when Slack sends the same `event_id` again
+- preserves reply target metadata (`channelId`, `threadTs`) for later outbound posting
+- optionally posts acknowledgments back to Slack when outbound delivery is enabled
+- verifies `X-Slack-Signature` and `X-Slack-Request-Timestamp` when `SLACK_SIGNING_SECRET` is configured
 
-Bootstrapped repository structure and OpenClaw orchestration setup are in progress.
+If `SLACK_SIGNING_SECRET` is set, unsigned or invalid requests are rejected with `401`.
+If `SLACK_ENABLE_OUTBOUND=true`, the service will try to post back to Slack using `SLACK_BOT_TOKEN_ALICE` (or `SLACK_BOT_TOKEN_BOB` when wired for Bob). By default outbound delivery is skipped safely.
+
+### Slack task lifecycle updates
+For Slack-origin tasks, these endpoints also use the stored thread/channel target for outbound updates:
+- `POST /tasks/:id/orchestrate` → progress update (`in_progress`)
+- `POST /tasks/:id/complete` → completion update (`done`)
+
+### Notion integration v1
+Endpoints:
+- `POST /notion/project-items` → create a project board item
+- `POST /notion/decisions` → create a decision log entry
+- `POST /notion/progress` → create a progress update entry
+
+Runtime options:
+- live mode: set `NOTION_API_TOKEN` and target database/page ids
+- mock mode: set `NOTION_MOCK=true` for local validation
+
+Local Notion smoke test:
+
+```bash
+npm run smoke:notion
+```
+
+### GitHub + scheduling integration v1
+Endpoints:
+- `POST /github/update` → stage/commit and optionally push a feature slice
+- `POST /calendar/work-blocks` → schedule a work block or milestone
+
+Runtime options:
+- GitHub push requires a configured git remote and credentials on the machine
+- Calendar scheduling uses real `gog` by default or `CALENDAR_SCHEDULING_MOCK=true` for local tests
+
+Local ops smoke test:
+
+```bash
+npm run smoke:ops
+```
+
+### Project operating model
+See:
+- `docs/OPERATING_MODEL.md`
+- `docs/ROADMAP.md`
+
+Current recommendation:
+- Slack = intake / thread updates
+- Calendar = awareness + scheduled execution blocks
+- Notion = roadmap / kanban / progress / decisions
+- GitHub = code delivery
